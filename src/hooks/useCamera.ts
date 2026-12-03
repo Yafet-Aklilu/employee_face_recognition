@@ -11,6 +11,7 @@ function stopStream(stream: MediaStream | null) {
 
 export function useCamera(enabled: boolean) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
   const [ready, setReady] = useState(false)
   const [errorCode, setErrorCode] = useState<CameraErrorCode | null>(null)
 
@@ -18,12 +19,23 @@ export function useCamera(enabled: boolean) {
     if (!enabled) return
 
     let cancelled = false
-    let stream: MediaStream | null = null
-    const video = videoRef.current
+    let attachTimer: number | null = null
+
+    function attachStream(stream: MediaStream) {
+      const video = videoRef.current
+      if (!video) return false
+      if (video.srcObject !== stream) {
+        video.srcObject = stream
+      }
+      void video.play().catch(() => {
+        // Autoplay can reject briefly while the element remounts.
+      })
+      return true
+    }
 
     async function startCamera() {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
             facingMode: 'user',
@@ -34,30 +46,23 @@ export function useCamera(enabled: boolean) {
 
         if (cancelled) {
           stopStream(stream)
-          stream = null
           return
         }
 
-        if (!video) {
-          stopStream(stream)
-          stream = null
-          return
+        streamRef.current = stream
+
+        const tryAttach = () => {
+          if (cancelled || !streamRef.current) return
+          if (attachStream(streamRef.current)) {
+            setReady(true)
+          }
         }
 
-        video.srcObject = stream
-        await video.play()
-
-        if (cancelled) {
-          video.srcObject = null
-          stopStream(stream)
-          stream = null
-          return
-        }
-
-        setReady(true)
+        tryAttach()
+        attachTimer = window.setInterval(tryAttach, 250)
       } catch (err) {
-        stopStream(stream)
-        stream = null
+        stopStream(streamRef.current)
+        streamRef.current = null
 
         if (cancelled) return
 
@@ -79,15 +84,20 @@ export function useCamera(enabled: boolean) {
 
     void startCamera()
 
+    const videoElement = videoRef.current
+
     return () => {
       cancelled = true
-
-      if (video) {
-        video.srcObject = null
+      if (attachTimer !== null) {
+        window.clearInterval(attachTimer)
       }
 
-      stopStream(stream)
-      stream = null
+      if (videoElement) {
+        videoElement.srcObject = null
+      }
+
+      stopStream(streamRef.current)
+      streamRef.current = null
       setReady(false)
       setErrorCode(null)
     }

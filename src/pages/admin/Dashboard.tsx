@@ -34,16 +34,28 @@ function statusTone(status: AttendanceStatus) {
     case 'Working':
       return 'success' as const
     case 'Late':
+    case 'Not started':
       return 'warning' as const
     case 'Absent':
       return 'danger' as const
   }
 }
 
-function HighlightStat({ card }: { card: HighlightCard }) {
+function HighlightStat({
+  card,
+  sample,
+}: {
+  card: HighlightCard
+  sample?: boolean
+}) {
   const Icon = iconMap[card.icon]
   return (
-    <div className="flex min-h-[180px] flex-col items-start rounded-[2rem] bg-soft/80 p-5">
+    <div className="relative flex min-h-[180px] flex-col items-start rounded-[2rem] bg-soft/80 p-5">
+      {sample ? (
+        <div className="absolute top-4 right-4">
+          <StatusChip tone="neutral">Sample data</StatusChip>
+        </div>
+      ) : null}
       <IconCircle tone={card.featured ? 'ink' : 'soft'} size="lg">
         <Icon className="h-5 w-5" />
       </IconCircle>
@@ -116,18 +128,17 @@ export default function Dashboard() {
   const filteredRows =
     statusFilter === 'all'
       ? data.todayAttendance
-      : data.todayAttendance.filter((row) => row.status === statusFilter)
+      : statusFilter === 'Working'
+        ? data.todayAttendance.filter((row) => row.showWorking)
+        : data.todayAttendance.filter((row) => row.status === statusFilter)
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Dashboard</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Overview of today’s attendance.
-          </p>
-        </div>
-        <StatusChip tone="neutral">Sample data</StatusChip>
+      <div>
+        <h1 className="text-2xl font-semibold text-ink">Dashboard</h1>
+        <p className="mt-1 text-sm text-ink-muted">
+          Overview of today’s attendance.
+        </p>
       </div>
 
       <section>
@@ -141,7 +152,11 @@ export default function Dashboard() {
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {data.highlights.map((card) => (
-            <HighlightStat key={card.id} card={card} />
+            <HighlightStat
+              key={card.id}
+              card={card}
+              sample={card.id !== 'late' && card.id !== 'absent'}
+            />
           ))}
         </div>
       </section>
@@ -151,6 +166,7 @@ export default function Dashboard() {
           <SectionHeader
             title="Attendance Statistics"
             subtitle="On time vs late over the last 12 months"
+            action={<StatusChip tone="neutral">Sample data</StatusChip>}
           />
           <div className="mt-6">
             <AttendanceChart statistics={data.statistics} />
@@ -167,29 +183,35 @@ export default function Dashboard() {
 
         <Card>
           <SectionHeader title="Live Activity" subtitle="Recent clock events" />
-          <ul className="mt-5 space-y-3">
-            {data.liveActivity.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center gap-3 rounded-[1.25rem] bg-soft/80 px-3 py-3"
-              >
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-semibold text-ink">
-                  {item.name.charAt(0)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">
-                    {item.name}
-                  </p>
-                  <p className="text-xs text-ink-muted">{item.detail}</p>
-                </div>
-                <StatusChip
-                  tone={item.direction === 'IN' ? 'success' : 'warning'}
+          {data.liveEmpty ? (
+            <div className="mt-5 rounded-[1.25rem] bg-soft/80 px-4 py-10 text-center text-sm text-ink-muted">
+              No recent clock events yet.
+            </div>
+          ) : (
+            <ul className="mt-5 space-y-3">
+              {data.liveActivity.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center gap-3 rounded-[1.25rem] bg-soft/80 px-3 py-3"
                 >
-                  {item.direction}
-                </StatusChip>
-              </li>
-            ))}
-          </ul>
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-semibold text-ink">
+                    {item.name.charAt(0)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-ink">
+                      {item.name}
+                    </p>
+                    <p className="text-xs text-ink-muted">{item.detail}</p>
+                  </div>
+                  <StatusChip
+                    tone={item.direction === 'IN' ? 'success' : 'warning'}
+                  >
+                    {item.direction}
+                  </StatusChip>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </section>
 
@@ -212,6 +234,7 @@ export default function Dashboard() {
                 <option value="Late">Late</option>
                 <option value="Absent">Absent</option>
                 <option value="Working">Working</option>
+                <option value="Not started">Not started</option>
               </select>
               <PillButton variant="primary">
                 Export
@@ -222,27 +245,40 @@ export default function Dashboard() {
         />
 
         <div className="mt-5 space-y-2">
-          {filteredRows.map((row) => (
-            <div
-              key={row.id}
-              className="grid grid-cols-2 items-center gap-3 rounded-[1.25rem] bg-soft/80 px-4 py-3 text-sm md:grid-cols-[1.4fr_1fr_0.8fr_0.8fr_0.8fr]"
-            >
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-xs font-semibold">
-                  {row.employee.charAt(0)}
-                </span>
-                <span className="font-medium text-ink">{row.employee}</span>
-              </div>
-              <span className="text-ink-muted">{row.shift}</span>
-              <span className="text-ink-muted">{row.clockIn}</span>
-              <span className="text-ink-muted">{row.clockOut}</span>
-              <div className="md:justify-self-end">
-                <StatusChip tone={statusTone(row.status)}>
-                  {row.status}
-                </StatusChip>
-              </div>
+          {data.todayEmpty ? (
+            <div className="rounded-[1.25rem] bg-soft/80 px-4 py-10 text-center text-sm text-ink-muted">
+              No active employees scheduled for today.
             </div>
-          ))}
+          ) : filteredRows.length === 0 ? (
+            <div className="rounded-[1.25rem] bg-soft/80 px-4 py-10 text-center text-sm text-ink-muted">
+              No employees match this status.
+            </div>
+          ) : (
+            filteredRows.map((row) => (
+              <div
+                key={row.id}
+                className="grid grid-cols-2 items-center gap-3 rounded-[1.25rem] bg-soft/80 px-4 py-3 text-sm md:grid-cols-[1.4fr_1fr_0.8fr_0.8fr_1fr]"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-xs font-semibold">
+                    {row.employee.charAt(0)}
+                  </span>
+                  <span className="font-medium text-ink">{row.employee}</span>
+                </div>
+                <span className="text-ink-muted">{row.shift}</span>
+                <span className="text-ink-muted">{row.clockIn}</span>
+                <span className="text-ink-muted">{row.clockOut}</span>
+                <div className="flex flex-wrap items-center gap-2 md:justify-self-end">
+                  <StatusChip tone={statusTone(row.status)}>
+                    {row.status}
+                  </StatusChip>
+                  {row.showWorking ? (
+                    <StatusChip tone="success">Working</StatusChip>
+                  ) : null}
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </Card>
     </div>

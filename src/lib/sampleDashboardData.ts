@@ -1,4 +1,9 @@
-export type AttendanceStatus = 'On time' | 'Late' | 'Absent' | 'Working'
+export type AttendanceStatus =
+  | 'On time'
+  | 'Late'
+  | 'Absent'
+  | 'Working'
+  | 'Not started'
 export type ActivityDirection = 'IN' | 'OUT'
 
 export type HighlightCard = {
@@ -36,6 +41,7 @@ export type TodayAttendanceRow = {
   clockIn: string
   clockOut: string
   status: AttendanceStatus
+  showWorking?: boolean
 }
 
 export type DashboardData = {

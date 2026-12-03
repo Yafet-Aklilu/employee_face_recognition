@@ -38,4 +38,40 @@ export const am: Record<TranslationKeys, string> = {
   languageEnglish: 'English',
   // DRAFT: needs native review
   languageAmharic: 'አማርኛ',
+  // DRAFT: needs native review
+  cancel: 'ሰርዝ',
+  // DRAFT: needs native review
+  begin: 'ጀምር',
+  // DRAFT: needs native review
+  cameraClosedTapAgain: 'ካሜራ ተዘግቷል። እንደገና ለመቃኘት ይንኩ።',
+  // DRAFT: needs native review
+  closingIn: 'በ {seconds} ውስጥ ይዘጋል...',
+  // DRAFT: needs native review
+  registrationRequested: 'የምዝገባ ጥያቄ ለ {name}',
+  // DRAFT: needs native review
+  registrationBeginHint: 'ካሜራውን ለማብራት እና ለመቀጠል ጀምርን ይንኩ።',
+  // DRAFT: needs native review
+  noFacesRegistered: 'እስካሁን የተመዘገበ ፊት የለም',
+  // DRAFT: needs native review
+  moveCloser: 'ወደ ቅርብ ይምጡ',
+  // DRAFT: needs native review
+  pleaseBlink: 'እባክዎ አይንዎን ይጨፍኑ',
+  // DRAFT: needs native review
+  notRecognized: 'አልታወቀም',
+  // DRAFT: needs native review
+  accountInactive: 'መለያው አይሰራም። እባክዎ አስተዳዳሪዎን ያነጋግሩ።',
+  // DRAFT: needs native review
+  welcomeName: 'እንኳን ደህና መጡ፣ {name}',
+  // DRAFT: needs native review
+  goodbyeName: 'ደህና ሁኑ፣ {name}',
+  // DRAFT: needs native review
+  clockedInAt: 'መግቢያ በ {time}',
+  // DRAFT: needs native review
+  clockedOutAt: 'መውጫ በ {time}',
+  // DRAFT: needs native review
+  alreadyClocked: 'አስቀድሞ ተመዝግቧል፣ {name}። እባክዎ ትንሽ ይጠብቁ።',
+  // DRAFT: needs native review
+  couldNotRecord: 'መመዝገብ አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+  // DRAFT: needs native review
+  recognizing: 'በመለየት ላይ…',
 }

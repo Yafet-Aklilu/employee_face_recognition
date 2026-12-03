@@ -9,6 +9,13 @@ import {
   subscribeToEmployees,
   updateEmployee,
 } from '../../lib/employees'
+import {
+  cancelRegistration,
+  DEFAULT_KIOSK_CONTROL,
+  requestRegistration,
+  subscribeToControl,
+  type KioskControl,
+} from '../../lib/kiosk'
 import type { Employee, EmployeeInput } from '../../types/employee'
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
@@ -56,6 +63,8 @@ export default function Employees() {
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null)
+  const [control, setControl] = useState<KioskControl>(DEFAULT_KIOSK_CONTROL)
+  const [registerBusyId, setRegisterBusyId] = useState<string | null>(null)
 
   useEffect(() => {
     const unsubscribe = subscribeToEmployees(
@@ -71,6 +80,50 @@ export default function Employees() {
     )
     return unsubscribe
   }, [])
+
+  useEffect(() => {
+    const unsubscribe = subscribeToControl(
+      (next) => {
+        setControl(next)
+      },
+      (err) => {
+        setError(err.message || 'Failed to load kiosk control.')
+      },
+    )
+    return unsubscribe
+  }, [])
+
+  const activeRegistrationId =
+    control.mode === 'register' ? control.employeeId : null
+
+  async function handleRegisterFace(employee: Employee) {
+    setRegisterBusyId(employee.id)
+    setError(null)
+    try {
+      await requestRegistration(employee.id, employee.name)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to start face registration.',
+      )
+    } finally {
+      setRegisterBusyId(null)
+    }
+  }
+
+  async function handleCancelRegistration() {
+    setError(null)
+    try {
+      await cancelRegistration()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to cancel face registration.',
+      )
+    }
+  }
 
   function openAddModal() {
     setEditing(null)
@@ -255,18 +308,38 @@ export default function Employees() {
                     >
                       {employee.status === 'active' ? 'Deactivate' : 'Activate'}
                     </PillButton>
-                    <span className="group relative inline-flex">
+                    {activeRegistrationId === employee.id ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusChip tone="warning" className="text-xs">
+                          Waiting for kiosk...
+                        </StatusChip>
+                        <PillButton
+                          variant="secondary"
+                          className="min-h-9 px-3 text-xs"
+                          onClick={() => {
+                            void handleCancelRegistration()
+                          }}
+                        >
+                          Cancel
+                        </PillButton>
+                      </div>
+                    ) : (
                       <PillButton
                         variant="secondary"
-                        className="min-h-9 cursor-not-allowed px-3 text-xs opacity-50"
-                        disabled
+                        className="min-h-9 px-3 text-xs"
+                        disabled={
+                          activeRegistrationId !== null ||
+                          registerBusyId === employee.id
+                        }
+                        onClick={() => {
+                          void handleRegisterFace(employee)
+                        }}
                       >
-                        Register face
+                        {employee.faceRegistered
+                          ? 'Re-register face'
+                          : 'Register face'}
                       </PillButton>
-                      <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 rounded-full bg-ink px-2 py-1 text-xs whitespace-nowrap text-white opacity-0 shadow-[var(--shadow-soft)] transition group-hover:opacity-100">
-                        Coming soon
-                      </span>
-                    </span>
+                    )}
                   </div>
                 </div>
               ))}
