@@ -64,12 +64,7 @@ export default function Attendance() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Attendance</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            View clock-in and clock-out records.
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold text-ink">Attendance</h1>
         <div className="flex flex-wrap items-center gap-3">
           <label className="text-sm text-ink-muted" htmlFor="attendance-day">
             Date
@@ -87,31 +82,26 @@ export default function Attendance() {
             disabled={events.length === 0}
           >
             Export CSV
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4" aria-hidden />
           </PillButton>
         </div>
       </div>
 
       <Card>
         <SectionHeader
-          title="Attendance records"
-          subtitle={
-            dayKey === todayKey
-              ? 'Live updates for today'
-              : `Events for ${dayKey}`
-          }
+          title={dayKey === todayKey ? 'Today' : dayKey}
         />
 
         {error ? (
-          <p className="mt-5 rounded-[1.25rem] bg-danger-tint px-4 py-3 text-sm text-danger">
+          <p className="mt-5 rounded-[var(--radius-input)] bg-danger-tint px-4 py-3 text-sm text-danger">
             {error}
           </p>
         ) : null}
 
         <div className="mt-5 space-y-2">
           {events.length === 0 ? (
-            <div className="rounded-[1.25rem] bg-soft px-6 py-12 text-center text-sm text-ink-muted">
-              No attendance records for this day.
+            <div className="rounded-[var(--radius-card)] bg-soft px-6 py-12 text-center text-sm text-ink-muted">
+              No records for this day.
             </div>
           ) : (
             events.map((event) => {
@@ -121,7 +111,7 @@ export default function Attendance() {
               return (
                 <div
                   key={event.id}
-                  className="grid grid-cols-[0.7fr_1.4fr_auto] items-center gap-3 rounded-[1.25rem] bg-soft/80 px-4 py-3 text-sm"
+                  className="grid grid-cols-[0.7fr_1.4fr_auto] items-center gap-3 rounded-[var(--radius-card)] bg-soft/80 px-4 py-3 text-sm"
                 >
                   <span className="font-medium text-ink">{time}</span>
                   <span className="truncate text-ink">{event.employeeName}</span>

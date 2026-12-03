@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import Card from '../../components/ui/Card'
 import PillButton from '../../components/ui/PillButton'
-import { BRAND } from '../../config/brand'
+import { BRAND_NAME } from '../../config/brand'
 import { useAuth } from '../../context/AuthContext'
 
 export default function Login() {
@@ -17,7 +17,7 @@ export default function Login() {
   if (loading) {
     return (
       <div className="bg-canvas flex min-h-full items-center justify-center">
-        <p className="text-sm text-ink-muted">Loading…</p>
+        <p className="text-sm text-ink-muted">Loading</p>
       </div>
     )
   }
@@ -44,7 +44,7 @@ export default function Login() {
       ) {
         setError('Invalid email or password.')
       } else {
-        setError('Unable to sign in. Please try again.')
+        setError('Unable to sign in. Try again.')
       }
     } finally {
       setSubmitting(false)
@@ -55,19 +55,16 @@ export default function Login() {
     <div className="bg-canvas flex min-h-full items-center justify-center px-4 py-10">
       <Card className="w-full max-w-md" padding="lg">
         <div className="mb-6 flex items-center gap-3">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-primary-gradient text-white">
-            <span className="h-4 w-4 rounded-full border-2 border-white" />
+          <span
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-ink text-base font-semibold text-white"
+            aria-hidden
+          >
+            {BRAND_NAME.charAt(0)}
           </span>
-          <div>
-            <p className="text-lg font-semibold text-ink">{BRAND.name}</p>
-            <p className="text-sm text-ink-muted">Admin sign in</p>
-          </div>
+          <p className="text-lg font-semibold text-ink">{BRAND_NAME}</p>
         </div>
 
-        <h1 className="text-2xl font-semibold text-ink">Welcome back</h1>
-        <p className="mt-2 text-sm text-ink-muted">
-          Access the attendance dashboard.
-        </p>
+        <h1 className="text-2xl font-semibold text-ink">Admin sign in</h1>
 
         <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
           <div>
@@ -118,7 +115,7 @@ export default function Login() {
             className="w-full"
             size="lg"
           >
-            {submitting ? 'Signing in…' : 'Sign in'}
+            {submitting ? 'Signing in' : 'Sign in'}
           </PillButton>
         </form>
       </Card>

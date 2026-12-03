@@ -19,6 +19,15 @@ export const DETECT_DURATION_MS = 1500
 /** Max FaceMatcher distance to accept a match. */
 export const MATCH_THRESHOLD = 0.5
 
+/** Max FaceMatcher distance when checking registration samples against other faces. */
+export const DUPLICATE_FACE_THRESHOLD = 0.5
+
+/**
+ * If the best and second-best matches are both under MATCH_THRESHOLD and closer
+ * than this margin, treat the scan as ambiguous.
+ */
+export const AMBIGUITY_MARGIN = 0.06
+
 /** Require this many consecutive matches to the same employee. */
 export const CONSECUTIVE_MATCHES_REQUIRED = 3
 

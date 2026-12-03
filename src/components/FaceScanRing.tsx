@@ -144,7 +144,7 @@ export default function FaceScanRing({
 
   return (
     <div
-      className="relative mx-auto aspect-square w-[clamp(280px,40vmin,480px)]"
+      className="face-scan-ring relative mx-auto aspect-square shrink-0"
       style={
         state === 'failure' && !reducedMotion
           ? { animation: 'face-ring-shake 0.35s ease-in-out' }
@@ -175,7 +175,7 @@ export default function FaceScanRing({
 
         {state === 'success' ? (
           <div className="absolute inset-0 flex items-center justify-center bg-black/15">
-            <svg viewBox="0 0 64 64" className="h-16 w-16" aria-hidden>
+            <svg viewBox="0 0 64 64" className="h-[28%] w-[28%]" aria-hidden>
               <path
                 d="M16 34 L28 46 L48 22"
                 fill="none"

@@ -12,6 +12,7 @@ import {
 import {
   cancelRegistration,
   DEFAULT_KIOSK_CONTROL,
+  dismissLastResult,
   requestRegistration,
   subscribeToControl,
   type KioskControl,
@@ -33,7 +34,7 @@ function isShiftEndAfterStart(start: string, end: string) {
 }
 
 function formatWorkDays(workDays: number[]) {
-  if (workDays.length === 0) return '—'
+  if (workDays.length === 0) return '-'
   return [...workDays]
     .sort((a, b) => a - b)
     .map((day) => DAY_LABELS[day] ?? String(day))
@@ -65,6 +66,7 @@ export default function Employees() {
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null)
   const [control, setControl] = useState<KioskControl>(DEFAULT_KIOSK_CONTROL)
   const [registerBusyId, setRegisterBusyId] = useState<string | null>(null)
+  const [dismissBusy, setDismissBusy] = useState(false)
 
   useEffect(() => {
     const unsubscribe = subscribeToEmployees(
@@ -122,6 +124,22 @@ export default function Employees() {
           ? err.message
           : 'Unable to cancel face registration.',
       )
+    }
+  }
+
+  async function handleDismissDuplicate() {
+    setDismissBusy(true)
+    setError(null)
+    try {
+      await dismissLastResult()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to dismiss duplicate warning.',
+      )
+    } finally {
+      setDismissBusy(false)
     }
   }
 
@@ -218,12 +236,7 @@ export default function Employees() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Employees</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Manage enrolled employees.
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold text-ink">Employees</h1>
         <PillButton onClick={openAddModal}>Add employee</PillButton>
       </div>
 
@@ -234,22 +247,16 @@ export default function Employees() {
       ) : null}
 
       <Card padding="md">
-        <SectionHeader
-          title="Directory"
-          subtitle="Active and inactive team members"
-        />
+        <SectionHeader title="Directory" />
 
         <div className="mt-5">
           {loading ? (
-            <div className="rounded-[1.25rem] bg-soft px-6 py-16 text-center text-sm text-ink-muted">
-              Loading employees…
+            <div className="rounded-[var(--radius-card)] bg-soft px-6 py-16 text-center text-sm text-ink-muted">
+              Loading employees
             </div>
           ) : employees.length === 0 ? (
-            <div className="rounded-[1.25rem] bg-soft px-6 py-16 text-center">
+            <div className="rounded-[var(--radius-card)] bg-soft px-6 py-16 text-center">
               <p className="text-sm font-medium text-ink">No employees yet</p>
-              <p className="mt-2 text-sm text-ink-muted">
-                Add your first employee to start tracking attendance.
-              </p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -273,7 +280,7 @@ export default function Employees() {
                     </span>
                     {employee.name}
                   </div>
-                  <span className="text-ink-muted">{employee.role || '—'}</span>
+                  <span className="text-ink-muted">{employee.role || '-'}</span>
                   <span className="text-ink-muted">
                     {employee.shiftStart} - {employee.shiftEnd}
                   </span>
@@ -293,6 +300,24 @@ export default function Employees() {
                     {employee.faceRegistered ? 'Registered' : 'Not registered'}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
+                    {control.lastResult?.status === 'duplicate' &&
+                    control.lastResult.employeeId === employee.id ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusChip tone="danger" className="text-xs">
+                          Face matches {control.lastResult.matchedEmployeeName}
+                        </StatusChip>
+                        <PillButton
+                          variant="secondary"
+                          className="min-h-9 px-3 text-xs"
+                          disabled={dismissBusy}
+                          onClick={() => {
+                            void handleDismissDuplicate()
+                          }}
+                        >
+                          Dismiss
+                        </PillButton>
+                      </div>
+                    ) : null}
                     <PillButton
                       variant="secondary"
                       className="min-h-9 px-3 text-xs"

@@ -1,20 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import { GRACE_MINUTES, TIMEZONE } from '../config/kiosk'
 import {
-  subscribeToAttendanceForDay,
+  subscribeToAttendanceRange,
   subscribeToRecentAttendance,
 } from '../lib/attendance'
 import { computeAttendanceDisplay } from '../lib/attendanceStatus'
+import {
+  buildHighlightCards,
+  buildLast14DaysChart,
+  computeEmployeeMonthStats,
+  getDashboardRangeDayKeys,
+  type StatsEmployee,
+  type StatsEvent,
+} from '../lib/attendanceStats'
 import { subscribeToEmployees } from '../lib/employees'
 import {
-  sampleDashboardData,
-  type AttendanceStatus,
-  type DashboardData,
-  type HighlightCard,
-  type LiveActivityItem,
-  type TodayAttendanceRow,
-} from '../lib/sampleDashboardData'
-import { formatTimeInZone, getDayKey, getWeekdayIndex } from '../lib/timezone'
+  formatDayKeyShort,
+  formatTimeInZone,
+  getDayKey,
+  getWeekdayIndex,
+} from '../lib/timezone'
+import type {
+  AttendanceStatus,
+  HighlightCard,
+  LiveActivityItem,
+  TodayAttendanceRow,
+} from '../types/dashboard'
 import type { AttendanceEvent } from '../types/attendance'
 import type { Employee } from '../types/employee'
 
@@ -25,7 +36,42 @@ function primaryToneStatus(primary: string): AttendanceStatus {
   return 'On time'
 }
 
-export type DashboardViewModel = DashboardData & {
+function toStatsEvents(events: AttendanceEvent[]): StatsEvent[] {
+  return events
+    .filter((event) => event.timestamp !== null)
+    .map((event) => ({
+      employeeId: event.employeeId,
+      type: event.type,
+      dayKey: event.dayKey,
+      at: event.timestamp!.toDate(),
+    }))
+}
+
+function toStatsEmployees(employees: Employee[]): StatsEmployee[] {
+  return employees
+    .filter((employee) => employee.status === 'active')
+    .map((employee) => ({
+      id: employee.id,
+      name: employee.name,
+      shiftStart: employee.shiftStart,
+      workDays: employee.workDays,
+      createdAtDayKey: employee.createdAt
+        ? getDayKey(employee.createdAt.toDate(), TIMEZONE)
+        : null,
+    }))
+}
+
+export type DashboardViewModel = {
+  highlights: HighlightCard[]
+  statistics: {
+    dayKey: string
+    label: string
+    onTime: number
+    late: number
+  }[]
+  chartNeedsData: boolean
+  liveActivity: LiveActivityItem[]
+  todayAttendance: TodayAttendanceRow[]
   lateTodayCount: number
   absentTodayCount: number
   liveEmpty: boolean
@@ -34,12 +80,16 @@ export type DashboardViewModel = DashboardData & {
 
 export function useDashboardData(): DashboardViewModel {
   const [employees, setEmployees] = useState<Employee[]>([])
-  const [todayEvents, setTodayEvents] = useState<AttendanceEvent[]>([])
+  const [rangeEvents, setRangeEvents] = useState<AttendanceEvent[]>([])
   const [recentEvents, setRecentEvents] = useState<AttendanceEvent[]>([])
   const [now, setNow] = useState(() => new Date())
 
-  const dayKey = useMemo(() => getDayKey(now, TIMEZONE), [now])
+  const todayKey = useMemo(() => getDayKey(now, TIMEZONE), [now])
   const weekday = useMemo(() => getWeekdayIndex(now, TIMEZONE), [now])
+  const range = useMemo(
+    () => getDashboardRangeDayKeys(now, TIMEZONE),
+    [now],
+  )
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30_000)
@@ -53,20 +103,26 @@ export function useDashboardData(): DashboardViewModel {
   }, [])
 
   useEffect(() => {
-    return subscribeToAttendanceForDay(
-      dayKey,
-      setTodayEvents,
+    return subscribeToAttendanceRange(
+      range.startDayKey,
+      range.endDayKey,
+      setRangeEvents,
       (error) => {
-        console.error('Failed to load today attendance:', error)
+        console.error('Failed to load attendance range:', error)
       },
     )
-  }, [dayKey])
+  }, [range.startDayKey, range.endDayKey])
 
   useEffect(() => {
     return subscribeToRecentAttendance(10, setRecentEvents, (error) => {
       console.error('Failed to load live activity:', error)
     })
   }, [])
+
+  const todayEvents = useMemo(
+    () => rangeEvents.filter((event) => event.dayKey === todayKey),
+    [rangeEvents, todayKey],
+  )
 
   const liveActivity: LiveActivityItem[] = useMemo(
     () =>
@@ -131,8 +187,8 @@ export function useDashboardData(): DashboardViewModel {
         id: employee.id,
         employee: employee.name,
         shift: `${employee.shiftStart} - ${employee.shiftEnd}`,
-        clockIn: firstIn ? formatTimeInZone(firstIn, TIMEZONE) : '—',
-        clockOut: lastOut ? formatTimeInZone(lastOut, TIMEZONE) : '—',
+        clockIn: firstIn ? formatTimeInZone(firstIn, TIMEZONE) : '-',
+        clockOut: lastOut ? formatTimeInZone(lastOut, TIMEZONE) : '-',
         status: primaryToneStatus(display.primary),
         showWorking: display.showWorking,
       }
@@ -146,21 +202,51 @@ export function useDashboardData(): DashboardViewModel {
     (row) => row.status === 'Absent',
   ).length
 
-  const highlights: HighlightCard[] = sampleDashboardData.highlights.map(
-    (card) => {
-      if (card.id === 'late') {
-        return { ...card, value: String(lateTodayCount) }
-      }
-      if (card.id === 'absent') {
-        return { ...card, value: String(absentTodayCount) }
-      }
-      return card
-    },
+  const statsEmployees = useMemo(
+    () => toStatsEmployees(employees),
+    [employees],
+  )
+  const statsEvents = useMemo(() => toStatsEvents(rangeEvents), [rangeEvents])
+
+  const monthStats = useMemo(
+    () =>
+      computeEmployeeMonthStats({
+        employees: statsEmployees,
+        events: statsEvents,
+        now,
+        graceMinutes: GRACE_MINUTES,
+        timeZone: TIMEZONE,
+      }),
+    [statsEmployees, statsEvents, now],
+  )
+
+  const highlights = useMemo(
+    () =>
+      buildHighlightCards({
+        monthStats,
+        lateToday: lateTodayCount,
+        absentToday: absentTodayCount,
+      }),
+    [monthStats, lateTodayCount, absentTodayCount],
+  )
+
+  const statistics = useMemo(
+    () =>
+      buildLast14DaysChart({
+        employees: statsEmployees,
+        events: statsEvents,
+        now,
+        graceMinutes: GRACE_MINUTES,
+        timeZone: TIMEZONE,
+        formatLabel: (dayKey) => formatDayKeyShort(dayKey, TIMEZONE),
+      }),
+    [statsEmployees, statsEvents, now],
   )
 
   return {
     highlights,
-    statistics: sampleDashboardData.statistics,
+    statistics,
+    chartNeedsData: rangeEvents.length === 0,
     liveActivity,
     todayAttendance,
     lateTodayCount,

@@ -1,5 +1,5 @@
-export const BRAND = {
-  name: 'Aether',
-  subtitle: 'Workplace Systems',
-  terminalLabel: 'Kiosk · Terminal 04',
-} as const
+/** Product display name. Change this once to update UI, title, and favicon letter. */
+export const BRAND_NAME = 'NAME_HERE'
+
+/** Shown in the kiosk footer. Hidden when empty. */
+export const TERMINAL_NAME = 'Front entrance'

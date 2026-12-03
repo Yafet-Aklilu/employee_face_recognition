@@ -72,7 +72,7 @@ export async function recordClock(employee: {
   const type: AttendanceType =
     !latest || latest.type === 'OUT' ? 'IN' : 'OUT'
 
-  await addDoc(attendanceCollection, {
+  const created = await addDoc(attendanceCollection, {
     employeeId: employee.id,
     employeeName: employee.name,
     type,
@@ -83,6 +83,7 @@ export async function recordClock(employee: {
 
   return {
     status: 'recorded',
+    id: created.id,
     type,
     time: formatTimeInZone(new Date(), TIMEZONE),
   }
@@ -136,6 +137,38 @@ export function subscribeToRecentAttendance(
         mapAttendance(
           document.id,
           document.data({ serverTimestamps: 'estimate' }),
+        ),
+      )
+      onData(events)
+    },
+    (error) => {
+      onError?.(error)
+    },
+  )
+}
+
+/** Range query on dayKey only (single-field index). Inclusive bounds. */
+export function subscribeToAttendanceRange(
+  startDayKey: string,
+  endDayKey: string,
+  onData: (events: AttendanceEvent[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const rangeQuery = query(
+    attendanceCollection,
+    where('dayKey', '>=', startDayKey),
+    where('dayKey', '<=', endDayKey),
+  )
+
+  return onSnapshot(
+    rangeQuery,
+    (snapshot) => {
+      const events = sortByTimestampDesc(
+        snapshot.docs.map((document) =>
+          mapAttendance(
+            document.id,
+            document.data({ serverTimestamps: 'estimate' }),
+          ),
         ),
       )
       onData(events)

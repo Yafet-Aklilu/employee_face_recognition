@@ -14,4 +14,4 @@ export interface AttendanceEvent {
 
 export type RecordClockResult =
   | { status: 'cooldown' }
-  | { status: 'recorded'; type: AttendanceType; time: string }
+  | { status: 'recorded'; id: string; type: AttendanceType; time: string }

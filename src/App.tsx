@@ -7,8 +7,6 @@ import Attendance from './pages/admin/Attendance'
 import Dashboard from './pages/admin/Dashboard'
 import Employees from './pages/admin/Employees'
 import Login from './pages/admin/Login'
-import Reports from './pages/admin/Reports'
-import Settings from './pages/admin/Settings'
 
 export default function App() {
   return (
@@ -28,8 +26,8 @@ export default function App() {
             <Route index element={<Dashboard />} />
             <Route path="employees" element={<Employees />} />
             <Route path="attendance" element={<Attendance />} />
-            <Route path="reports" element={<Reports />} />
-            <Route path="settings" element={<Settings />} />
+            <Route path="reports" element={<Navigate to="/admin" replace />} />
+            <Route path="settings" element={<Navigate to="/admin" replace />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

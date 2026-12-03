@@ -6,6 +6,7 @@ import type { Employee } from '../types/employee'
 export type RecognitionCatalog = {
   employeesById: Map<string, Employee>
   matcher: faceapi.FaceMatcher | null
+  labeledDescriptors: faceapi.LabeledFaceDescriptors[]
   registeredCount: number
 }
 
@@ -35,6 +36,7 @@ export async function loadRecognitionCatalog(): Promise<RecognitionCatalog> {
   return {
     employeesById,
     matcher,
+    labeledDescriptors: labeled,
     registeredCount: labeled.length,
   }
 }

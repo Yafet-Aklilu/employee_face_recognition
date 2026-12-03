@@ -2,13 +2,18 @@ import * as faceapi from '@vladmandic/face-api'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { FaceScanState } from '../components/FaceScanRing'
 import {
+  AMBIGUITY_MARGIN,
   CONSECUTIVE_MATCHES_REQUIRED,
   MATCH_INTERVAL_MS,
+  MATCH_THRESHOLD,
   MIN_FACE_HEIGHT_RATIO,
   REQUIRE_BLINK,
 } from '../config/kiosk'
+import type { KioskMessageKey } from '../config/messages'
 import { recordClock } from '../lib/attendance'
 import { averageEyeAspectRatio, createBlinkTracker } from '../lib/blink'
+import { getClockMessage } from '../lib/clockMessages'
+import { findBestAndDifferentRunnerUp } from '../lib/faceMatch'
 import { createFacePresenceTracker } from '../lib/facePresence'
 import {
   loadRecognitionCatalog,
@@ -21,10 +26,12 @@ export type ScanResultView =
       variant: 'in' | 'out'
       name: string
       time: string
+      messageKey: KioskMessageKey
     }
   | { kind: 'cooldown'; name: string }
   | { kind: 'inactive'; name: string }
   | { kind: 'unknown' }
+  | { kind: 'ambiguous' }
   | { kind: 'error' }
 
 type Hint =
@@ -77,6 +84,7 @@ export function useKioskRecognition({
     label: '',
     count: 0,
   })
+  const unknownHadAmbiguityRef = useRef(false)
   const lastMatchAtRef = useRef(0)
   const handlingRef = useRef(false)
   const lastFaceSeenAtRef = useRef<number | null>(null)
@@ -202,14 +210,57 @@ export function useKioskRecognition({
                   blinkTracker.update(ear, nowTs)
                 }
 
-                const best = catalog.matcher.findBestMatch(detection.descriptor)
-                const label = best.label
+                const { best, runnerUp } = findBestAndDifferentRunnerUp(
+                  catalog.labeledDescriptors,
+                  detection.descriptor,
+                )
+                const label =
+                  best && best.distance <= MATCH_THRESHOLD
+                    ? best.label
+                    : 'unknown'
 
-                if (label === 'unknown') {
+                const ambiguous =
+                  label !== 'unknown' &&
+                  best !== null &&
+                  runnerUp !== null &&
+                  runnerUp.distance <= MATCH_THRESHOLD &&
+                  runnerUp.distance - best.distance < AMBIGUITY_MARGIN
+
+                if (ambiguous && best && runnerUp) {
+                  console.warn(
+                    'Ambiguous face match between employees:',
+                    best.label,
+                    runnerUp.label,
+                  )
+                  // Count toward the unknown streak; on threshold show verify failure.
                   if (consecutiveRef.current.label === 'unknown') {
                     consecutiveRef.current.count += 1
                   } else {
                     consecutiveRef.current = { label: 'unknown', count: 1 }
+                    unknownHadAmbiguityRef.current = false
+                  }
+                  unknownHadAmbiguityRef.current = true
+                  setProgress(
+                    consecutiveRef.current.count /
+                      CONSECUTIVE_MATCHES_REQUIRED,
+                  )
+                  setHint('recognizing')
+
+                  if (
+                    consecutiveRef.current.count >=
+                    CONSECUTIVE_MATCHES_REQUIRED
+                  ) {
+                    consecutiveRef.current = { label: '', count: 0 }
+                    setProgress(0)
+                    setResult({ kind: 'ambiguous' })
+                    unknownHadAmbiguityRef.current = false
+                  }
+                } else if (label === 'unknown') {
+                  if (consecutiveRef.current.label === 'unknown') {
+                    consecutiveRef.current.count += 1
+                  } else {
+                    consecutiveRef.current = { label: 'unknown', count: 1 }
+                    unknownHadAmbiguityRef.current = false
                   }
                   setProgress(
                     consecutiveRef.current.count / CONSECUTIVE_MATCHES_REQUIRED,
@@ -219,9 +270,13 @@ export function useKioskRecognition({
                   if (
                     consecutiveRef.current.count >= CONSECUTIVE_MATCHES_REQUIRED
                   ) {
+                    const ambiguousStreak = unknownHadAmbiguityRef.current
                     consecutiveRef.current = { label: '', count: 0 }
+                    unknownHadAmbiguityRef.current = false
                     setProgress(0)
-                    setResult({ kind: 'unknown' })
+                    setResult({
+                      kind: ambiguousStreak ? 'ambiguous' : 'unknown',
+                    })
                   }
                 } else {
                   if (REQUIRE_BLINK && !blinkTracker.blinkedWithin(6000, nowTs)) {
@@ -270,11 +325,25 @@ export function useKioskRecognition({
                               name: employee.name,
                             })
                           } else {
+                            const message = getClockMessage(
+                              {
+                                id: clock.id,
+                                type: clock.type,
+                                at: new Date(),
+                              },
+                              {
+                                name: employee.name,
+                                shiftStart: employee.shiftStart,
+                                shiftEnd: employee.shiftEnd,
+                                workDays: employee.workDays,
+                              },
+                            )
                             setResult({
                               kind: 'success',
                               variant: clock.type === 'IN' ? 'in' : 'out',
                               name: employee.name,
                               time: clock.time,
+                              messageKey: message.kioskKey,
                             })
                           }
                         } catch (error) {
@@ -331,9 +400,9 @@ export function useKioskRecognition({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, videoRef, result?.kind])
 
-  // Auto-clear unknown after 2.5s and keep searching.
+  // Auto-clear unknown/ambiguous after 2.5s and keep searching.
   useEffect(() => {
-    if (result?.kind !== 'unknown') return
+    if (result?.kind !== 'unknown' && result?.kind !== 'ambiguous') return
     const id = window.setTimeout(() => {
       setResult(null)
       handlingRef.current = false
@@ -346,7 +415,7 @@ export function useKioskRecognition({
   // Finish session for terminal results after 3s.
   useEffect(() => {
     if (!result) return
-    if (result.kind === 'unknown') return
+    if (result.kind === 'unknown' || result.kind === 'ambiguous') return
 
     const id = window.setTimeout(() => {
       setResult(null)
@@ -361,6 +430,7 @@ export function useKioskRecognition({
     ? result.kind === 'success'
       ? 'success'
       : result.kind === 'unknown' ||
+          result.kind === 'ambiguous' ||
           result.kind === 'inactive' ||
           result.kind === 'error'
         ? 'failure'

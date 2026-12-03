@@ -9,7 +9,7 @@ import KioskRegistration from '../components/KioskRegistration'
 import Card from '../components/ui/Card'
 import PillButton from '../components/ui/PillButton'
 import StatusChip from '../components/ui/StatusChip'
-import { BRAND } from '../config/brand'
+import { BRAND_NAME, TERMINAL_NAME } from '../config/brand'
 import {
   AUTO_CLOSE_COUNTDOWN_SECONDS,
   NO_FACE_AUTO_CLOSE_MS,
@@ -44,8 +44,11 @@ function formatDate(date: Date) {
 
 function BrandMark() {
   return (
-    <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary-gradient text-white">
-      <span className="h-[18px] w-[18px] rounded-full border-[2.5px] border-white" />
+    <span
+      className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-ink text-lg font-semibold text-white"
+      aria-hidden
+    >
+      {BRAND_NAME.charAt(0)}
     </span>
   )
 }
@@ -59,7 +62,7 @@ function LanguageToggle() {
         type="button"
         onClick={() => setLanguage('en')}
         className={[
-          'min-h-10 rounded-full px-4 text-sm font-medium transition',
+          'min-h-[56px] rounded-full px-5 text-sm font-medium transition',
           language === 'en'
             ? 'bg-primary-gradient text-white'
             : 'text-ink-muted',
@@ -71,7 +74,7 @@ function LanguageToggle() {
         type="button"
         onClick={() => setLanguage('am')}
         className={[
-          'min-h-10 rounded-full px-4 text-sm font-medium transition',
+          'min-h-[56px] rounded-full px-5 text-sm font-medium transition',
           language === 'am'
             ? 'bg-primary-gradient text-white'
             : 'text-ink-muted',
@@ -118,15 +121,9 @@ function DeviceSetup() {
       <Card className="w-full max-w-md" padding="lg">
         <div className="mb-6 flex items-center gap-3">
           <BrandMark />
-          <div>
-            <p className="text-lg font-semibold text-ink">{BRAND.name}</p>
-            <p className="text-sm text-ink-muted">Device setup</p>
-          </div>
+          <p className="text-lg font-semibold text-ink">{BRAND_NAME}</p>
         </div>
         <h1 className="text-2xl font-semibold text-ink">Sign in this kiosk</h1>
-        <p className="mt-2 text-sm text-ink-muted">
-          Use an admin account so this device can sync registration requests.
-        </p>
         <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
           <div>
             <label
@@ -185,7 +182,7 @@ function KioskContent() {
   const { t } = useI18n()
   const { user, loading: authLoading, signOut } = useAuth()
   const [searchParams] = useSearchParams()
-  const preview = searchParams.get('preview')
+  const preview = import.meta.env.DEV ? searchParams.get('preview') : null
 
   const [now, setNow] = useState(() => new Date())
   const [started, setStarted] = useState(false)
@@ -248,7 +245,9 @@ function KioskContent() {
 
   const timersActive =
     scanSessionActive &&
-    (!recognition.result || recognition.result.kind === 'unknown')
+    (!recognition.result ||
+      recognition.result.kind === 'unknown' ||
+      recognition.result.kind === 'ambiguous')
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000)
@@ -399,7 +398,7 @@ function KioskContent() {
   if (authLoading) {
     return (
       <div className="bg-canvas flex h-full items-center justify-center text-ink-muted">
-        Loading…
+        Loading
       </div>
     )
   }
@@ -423,6 +422,7 @@ function KioskContent() {
     }
     if (result.kind === 'inactive') return t('accountInactive')
     if (result.kind === 'unknown') return t('notRecognized')
+    if (result.kind === 'ambiguous') return t('couldNotVerify')
     if (result.kind === 'error') return t('couldNotRecord')
     return null
   })()
@@ -434,6 +434,14 @@ function KioskContent() {
         ? t('clockedOutAt').replace('{time}', result.time)
         : t('clockedInAt').replace('{time}', result.time)
     }
+    return null
+  })()
+
+  const resultMessage = (() => {
+    if (previewState?.state === 'success') {
+      return t(previewState.variant === 'out' ? 'out_on_time_0' : 'in_on_time_0')
+    }
+    if (result?.kind === 'success') return t(result.messageKey)
     return null
   })()
 
@@ -468,6 +476,7 @@ function KioskContent() {
     }
     if (result?.kind === 'inactive') return t('accountInactive')
     if (result?.kind === 'unknown') return t('notRecognized')
+    if (result?.kind === 'ambiguous') return t('couldNotVerify')
     if (result?.kind === 'error') return t('couldNotRecord')
     if (closedMessage && !started) return closedMessage
     if (showRegistrationPrompt && heldRegistration) {
@@ -519,6 +528,7 @@ function KioskContent() {
             ? 'warning'
             : 'success'
           : result?.kind === 'unknown' ||
+              result?.kind === 'ambiguous' ||
               result?.kind === 'inactive' ||
               result?.kind === 'error' ||
               errorCode ||
@@ -537,44 +547,39 @@ function KioskContent() {
   const showingResultOverlay = Boolean(previewState || result)
 
   return (
-    <div className="bg-canvas relative flex h-full min-h-0 flex-col overflow-hidden px-[clamp(1rem,3vw,2.5rem)] py-[clamp(0.75rem,2vh,1.5rem)] text-ink">
+    <div className="bg-canvas relative flex h-full min-h-0 flex-col overflow-hidden px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] text-ink sm:px-[max(1.5rem,env(safe-area-inset-left))]">
       <button
         type="button"
         onClick={() => {
           stopCameraSession()
           void signOut()
         }}
-        className="absolute top-4 right-4 z-20 text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-20 min-h-[44px] text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline"
       >
         Sign out device
       </button>
 
-      <header className="flex shrink-0 items-start justify-between gap-4 pr-24">
+      <header className="flex shrink-0 items-center justify-between gap-4 pr-28">
         <div className="flex items-center gap-3">
           <BrandMark />
-          <div>
-            <p className="text-[clamp(1.25rem,2.4vw,1.75rem)] font-semibold leading-none">
-              {BRAND.name}
-            </p>
-            <p className="mt-1 text-[clamp(0.75rem,1.4vw,0.95rem)] text-ink-muted">
-              {t('brandSubtitle')}
-            </p>
-          </div>
+          <p className="text-[clamp(1.1rem,2vw,1.5rem)] font-semibold leading-none">
+            {BRAND_NAME}
+          </p>
         </div>
         <div className="text-right">
           <time
             dateTime={now.toISOString()}
-            className="block text-[clamp(1.75rem,4vw,3rem)] font-semibold leading-none tracking-tight"
+            className="block text-[clamp(1.35rem,3vw,2.25rem)] font-semibold leading-none tracking-tight"
           >
             {formatTime(now)}
           </time>
-          <p className="mt-2 text-[clamp(0.75rem,1.5vw,1rem)] text-ink-muted">
+          <p className="mt-1 text-[clamp(0.7rem,1.2vw,0.875rem)] text-ink-muted">
             {formatDate(now)}
           </p>
         </div>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(0.75rem,2vh,1.5rem)]">
+      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(0.35rem,1.2dvh,0.85rem)] py-1">
         {showRegistrationFlow && heldRegistration ? (
           <KioskRegistration
             key={`${heldRegistration.employeeId}-${registrationKey}`}
@@ -599,14 +604,14 @@ function KioskContent() {
             }}
           />
         ) : showRegistrationPrompt && heldRegistration ? (
-          <div className="flex w-full max-w-xl flex-col items-center gap-6 text-center">
+          <div className="flex w-full flex-col items-center gap-[clamp(0.35rem,1.2dvh,0.85rem)] text-center">
             <FaceScanRing
               state="idle"
               progress={0}
               videoRef={videoRef}
               showVideo={false}
             />
-            <h1 className="text-[clamp(1.5rem,3.5vw,2.25rem)] font-semibold tracking-tight">
+            <h1 className="max-w-2xl text-[clamp(1.1rem,2.4vw,1.6rem)] font-semibold tracking-tight">
               {t('registrationRequested').replace(
                 '{name}',
                 heldRegistration.employeeName,
@@ -618,7 +623,7 @@ function KioskContent() {
             <div className="flex flex-wrap items-center justify-center gap-3">
               <PillButton
                 size="lg"
-                className="min-h-14 px-8"
+                className="px-8"
                 onClick={() => {
                   startCameraSession()
                 }}
@@ -628,7 +633,7 @@ function KioskContent() {
               <PillButton
                 size="lg"
                 variant="secondary"
-                className="min-h-14 px-8"
+                className="px-8"
                 onClick={() => {
                   void cancelRegistration()
                     .catch(() => {
@@ -645,14 +650,16 @@ function KioskContent() {
           </div>
         ) : (
           <>
-            <div className="max-w-3xl text-center">
-              <h1 className="text-[clamp(1.75rem,4.5vw,3.25rem)] font-semibold tracking-tight">
-                {t('title')}
-              </h1>
-              <p className="mx-auto mt-3 max-w-xl text-[clamp(0.9rem,1.8vw,1.125rem)] text-ink-muted">
-                {t('subtitle')}
-              </p>
-            </div>
+            {!showingResultOverlay ? (
+              <div className="max-w-2xl shrink-0 text-center">
+                <h1 className="text-[clamp(1.15rem,2.5vw,1.65rem)] font-semibold tracking-tight">
+                  {t('title')}
+                </h1>
+                <p className="mx-auto mt-1 max-w-lg text-[clamp(0.8rem,1.4vw,0.95rem)] text-ink-muted">
+                  {t('subtitle')}
+                </p>
+              </div>
+            ) : null}
 
             <FaceScanRing
               state={ringState}
@@ -663,31 +670,40 @@ function KioskContent() {
             />
 
             {resultTitle ? (
-              <div className="max-w-2xl text-center">
-                <p className="text-[clamp(1.5rem,3.5vw,2.5rem)] font-semibold tracking-tight text-ink">
+              <div className="max-w-2xl shrink-0 text-center">
+                <p className="text-[clamp(1.2rem,2.8vw,1.85rem)] font-semibold tracking-tight text-ink">
                   {resultTitle}
                 </p>
                 {resultDetail ? (
-                  <p className="mt-2 text-[clamp(0.95rem,2vw,1.25rem)] text-ink-muted">
+                  <p className="mt-1 text-[clamp(0.85rem,1.6vw,1.1rem)] text-ink-muted">
                     {resultDetail}
+                  </p>
+                ) : null}
+                {resultMessage ? (
+                  <p className="mt-2 text-[clamp(0.85rem,1.5vw,1.05rem)] text-ink">
+                    {resultMessage}
                   </p>
                 ) : null}
               </div>
             ) : null}
 
-            <StatusChip tone={statusTone} dot className="min-h-10 px-4 text-sm">
+            <StatusChip
+              tone={statusTone}
+              dot
+              className="min-h-[56px] px-5 text-sm sm:text-base"
+            >
               {statusLabel}
             </StatusChip>
 
             {!started && !showingResultOverlay ? (
               <PillButton
                 size="lg"
-                className="min-h-14 px-8 text-base"
+                className="px-8"
                 onClick={() => {
                   startCameraSession()
                 }}
               >
-                <ScanFace className="h-5 w-5" />
+                <ScanFace className="h-5 w-5" aria-hidden />
                 {t('startFaceScan')}
               </PillButton>
             ) : null}
@@ -696,7 +712,7 @@ function KioskContent() {
               <PillButton
                 size="lg"
                 variant="secondary"
-                className="min-h-14 px-8"
+                className="px-8"
                 onClick={() => {
                   stopCameraSession()
                 }}
@@ -708,9 +724,10 @@ function KioskContent() {
         )}
       </main>
 
-      <footer className="flex shrink-0 flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="flex shrink-0 flex-col gap-2 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-ink-muted">
-          {t('terminalPrefix')} · {BRAND.terminalLabel.replace(/^Kiosk · /, '')}
+          {BRAND_NAME}
+          {TERMINAL_NAME ? ` · ${TERMINAL_NAME}` : ''}
         </p>
         <p className="text-center text-sm text-ink-muted sm:absolute sm:left-1/2 sm:-translate-x-1/2">
           {t('hint')}

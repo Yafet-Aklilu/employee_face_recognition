@@ -19,7 +19,7 @@ export default function PillButton({
 
   const sizes = {
     md: 'min-h-11 px-5 text-sm',
-    lg: 'min-h-14 px-7 text-base',
+    lg: 'min-h-14 min-h-[56px] px-7 text-base',
   } as const
 
   const variants = {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import FaceScanRing, { type FaceScanState } from './FaceScanRing'
 import PillButton from './ui/PillButton'
 import StatusChip from './ui/StatusChip'
+import { useI18n } from '../i18n/LanguageContext'
 import { cancelRegistration, saveFaceSamples } from '../lib/kiosk'
 import { createFacePresenceTracker } from '../lib/facePresence'
 
@@ -21,7 +22,13 @@ const INACTIVITY_MS = 2 * 60 * 1000
 const SUCCESS_MS = 3000
 const SAVE_TIMEOUT_MS = 15_000
 
-type Step = 'consent' | 'capture' | 'saving' | 'success' | 'error'
+type Step =
+  | 'consent'
+  | 'capture'
+  | 'saving'
+  | 'success'
+  | 'duplicate'
+  | 'error'
 
 type KioskRegistrationProps = {
   employeeId: string
@@ -76,6 +83,7 @@ export default function KioskRegistration({
   onAbort,
   onSavingComplete,
 }: KioskRegistrationProps) {
+  const { t } = useI18n()
   const [step, setStep] = useState<Step>('consent')
   const [poseIndex, setPoseIndex] = useState(0)
   const [samples, setSamples] = useState<number[][]>([])
@@ -111,7 +119,7 @@ export default function KioskRegistration({
   useEffect(() => {
     const id = window.setInterval(() => {
       if (finishedRef.current) return
-      if (step === 'success' || step === 'saving') return
+      if (step === 'success' || step === 'duplicate' || step === 'saving') return
       if (Date.now() - lastActivityRef.current >= INACTIVITY_MS) {
         finishedRef.current = true
         void cancelRegistration()
@@ -135,8 +143,18 @@ export default function KioskRegistration({
     touchActivity()
 
     try {
-      await withTimeout(saveFaceSamples(employeeId, nextSamples), SAVE_TIMEOUT_MS)
+      const result = await withTimeout(
+        saveFaceSamples(employeeId, nextSamples),
+        SAVE_TIMEOUT_MS,
+      )
       finishedRef.current = true
+      if (result.status === 'duplicate') {
+        setStep('duplicate')
+        window.setTimeout(() => {
+          onAbort()
+        }, SUCCESS_MS)
+        return
+      }
       onSavingComplete?.()
       setStep('success')
       window.setTimeout(() => {
@@ -284,16 +302,15 @@ export default function KioskRegistration({
 
   if (step === 'consent') {
     return (
-      <div className="flex w-full max-w-xl flex-col items-center gap-6 text-center">
-        <StatusChip tone="ink" className="min-h-10 px-4 text-sm">
+      <div className="flex w-full flex-col items-center gap-[clamp(0.35rem,1.2dvh,0.85rem)] text-center">
+        <StatusChip tone="ink" className="min-h-[56px] px-5 text-sm sm:text-base">
           Face registration
         </StatusChip>
-        <h1 className="text-[clamp(1.5rem,3.5vw,2.5rem)] font-semibold tracking-tight">
+        <h1 className="text-[clamp(1.15rem,2.5vw,1.65rem)] font-semibold tracking-tight">
           Registering {employeeName}
         </h1>
-        <p className="max-w-md text-[clamp(0.95rem,1.8vw,1.125rem)] text-ink-muted">
-          Your face data will be stored as numeric templates for attendance
-          only.
+        <p className="max-w-md text-sm text-ink-muted">
+          Face data is stored as numeric templates for attendance only.
         </p>
         <div className="sr-only" aria-hidden>
           <FaceScanRing
@@ -305,7 +322,7 @@ export default function KioskRegistration({
         </div>
         <PillButton
           size="lg"
-          className="min-h-14 px-8"
+          className="px-8"
           onClick={() => {
             touchActivity()
             setStep('capture')
@@ -319,7 +336,7 @@ export default function KioskRegistration({
 
   if (step === 'success') {
     return (
-      <div className="flex w-full max-w-xl flex-col items-center gap-6 text-center">
+      <div className="flex w-full flex-col items-center gap-[clamp(0.35rem,1.2dvh,0.85rem)] text-center">
         <FaceScanRing
           state="success"
           progress={1}
@@ -327,24 +344,55 @@ export default function KioskRegistration({
           videoRef={videoRef}
           showVideo
         />
-        <StatusChip tone="success" dot className="min-h-10 px-4 text-sm">
+        <StatusChip
+          tone="success"
+          dot
+          className="min-h-[56px] px-5 text-sm sm:text-base"
+        >
           Face registered
         </StatusChip>
-        <p className="text-ink-muted">Returning to kiosk…</p>
+        <p className="text-sm text-ink-muted">Returning to kiosk</p>
       </div>
     )
   }
 
-  if (step === 'error') {
+  if (step === 'duplicate') {
     return (
-      <div className="flex w-full max-w-xl flex-col items-center gap-6 text-center">
+      <div className="flex w-full flex-col items-center gap-[clamp(0.35rem,1.2dvh,0.85rem)] text-center">
         <FaceScanRing
           state="failure"
           progress={0}
           videoRef={videoRef}
           showVideo
         />
-        <StatusChip tone="danger" dot className="min-h-10 px-4 text-sm">
+        <StatusChip
+          tone="danger"
+          dot
+          className="min-h-[56px] px-5 text-sm sm:text-base"
+        >
+          Registration blocked
+        </StatusChip>
+        <p className="max-w-md text-[clamp(0.95rem,1.8vw,1.15rem)] text-ink">
+          {t('registrationDuplicate')}
+        </p>
+      </div>
+    )
+  }
+
+  if (step === 'error') {
+    return (
+      <div className="flex w-full flex-col items-center gap-[clamp(0.35rem,1.2dvh,0.85rem)] text-center">
+        <FaceScanRing
+          state="failure"
+          progress={0}
+          videoRef={videoRef}
+          showVideo
+        />
+        <StatusChip
+          tone="danger"
+          dot
+          className="min-h-[56px] px-5 text-sm sm:text-base"
+        >
           Save failed
         </StatusChip>
         <p className="max-w-md rounded-[var(--radius-input)] bg-danger-tint px-4 py-3 text-sm text-danger">
@@ -384,15 +432,15 @@ export default function KioskRegistration({
   const progressLabel = `${Math.min(poseIndex + 1, POSES.length)} of ${POSES.length}`
 
   return (
-    <div className="flex w-full max-w-xl flex-col items-center gap-5 text-center">
-      <div>
+    <div className="flex w-full flex-col items-center gap-[clamp(0.35rem,1.2dvh,0.85rem)] text-center">
+      <div className="shrink-0">
         <p className="text-sm font-medium text-ink-muted">
           Registering {employeeName}
         </p>
-        <h1 className="mt-2 text-[clamp(1.35rem,3vw,2rem)] font-semibold">
+        <h1 className="mt-1 text-[clamp(1.1rem,2.4vw,1.5rem)] font-semibold">
           {pose.instruction}
         </h1>
-        <p className="mt-2 text-sm text-ink-muted">Pose {progressLabel}</p>
+        <p className="mt-1 text-sm text-ink-muted">Pose {progressLabel}</p>
       </div>
 
       <FaceScanRing
@@ -418,7 +466,7 @@ export default function KioskRegistration({
                 : 'neutral'
         }
         dot
-        className="min-h-10 px-4 text-sm"
+        className="min-h-[56px] px-5 text-sm sm:text-base"
       >
         {step === 'saving'
           ? 'Saving…'

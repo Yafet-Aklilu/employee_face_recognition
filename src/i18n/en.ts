@@ -1,19 +1,18 @@
-export const en = {
-  brandSubtitle: 'Workplace Systems',
-  title: 'Employee Attendance',
-  subtitle: 'Position your face in front of the camera to clock in or out.',
-  readyToScan: 'Ready to scan.',
-  startFaceScan: 'Start Face Scan',
-  startingCamera: 'Starting camera...',
-  loadingModels: 'Loading face models...',
-  ready: 'Ready',
+import { buildKioskI18nEntries } from '../config/messages'
+
+const base = {
+  title: 'Attendance',
+  subtitle: 'Look at the camera to clock in or out.',
+  readyToScan: 'Ready to scan',
+  startFaceScan: 'Start face scan',
+  startingCamera: 'Starting camera',
+  loadingModels: 'Loading face models',
   faceDetected: 'Face detected',
   noFace: 'No face',
-  hint: 'Please look directly at the camera.',
-  terminalPrefix: 'Aether Kiosk',
+  hint: 'Look directly at the camera',
   cameraPermissionDenied:
-    'Camera permission denied. Allow camera access and try again.',
-  cameraNotFound: 'No camera was found on this device.',
+    'Camera permission denied. Allow access and try again.',
+  cameraNotFound: 'No camera found on this device.',
   cameraGenericError: 'Unable to start the camera.',
   modelLoadFailed: 'Failed to load face models.',
   languageEnglish: 'English',
@@ -21,21 +20,29 @@ export const en = {
   cancel: 'Cancel',
   begin: 'Begin',
   cameraClosedTapAgain: 'Camera closed. Tap to scan again.',
-  closingIn: 'Closing in {seconds}...',
-  registrationRequested: 'Registration requested for {name}',
-  registrationBeginHint: 'Tap Begin to turn on the camera and continue.',
+  closingIn: 'Closing in {seconds}',
+  registrationRequested: 'Register face for {name}',
+  registrationBeginHint: 'Tap Begin to turn on the camera.',
   noFacesRegistered: 'No faces registered yet',
   moveCloser: 'Move closer',
   pleaseBlink: 'Please blink',
   notRecognized: 'Not recognized',
-  accountInactive: 'Account inactive. Please contact your manager.',
+  accountInactive: 'Account inactive. Contact your manager.',
   welcomeName: 'Welcome, {name}',
   goodbyeName: 'Goodbye, {name}',
   clockedInAt: 'Clocked IN at {time}',
   clockedOutAt: 'Clocked OUT at {time}',
-  alreadyClocked: 'Already clocked, {name}. Please wait a moment.',
-  couldNotRecord: 'Could not record. Please try again.',
-  recognizing: 'Recognizing…',
+  alreadyClocked: 'Already clocked, {name}. Wait a moment.',
+  couldNotRecord: 'Could not record. Try again.',
+  couldNotVerify: 'Could not verify. Please try again.',
+  registrationDuplicate:
+    'Registration could not be completed. Please contact your manager.',
+  recognizing: 'Recognizing',
+} as const
+
+export const en = {
+  ...base,
+  ...buildKioskI18nEntries(),
 } as const
 
 export type TranslationKeys = keyof typeof en
