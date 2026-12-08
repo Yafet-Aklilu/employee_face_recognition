@@ -29,6 +29,9 @@ export default function AdminNotifications() {
   const [events, setEvents] = useState<AttendanceEvent[]>([])
   const [open, setOpen] = useState(false)
   const [unreadIds, setUnreadIds] = useState<Set<string>>(() => new Set())
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(
+    () => new Set(),
+  )
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const primedRef = useRef(false)
   const knownIdsRef = useRef<Set<string>>(new Set())
@@ -132,18 +135,26 @@ export default function AdminNotifications() {
 
   const feed: FeedItem[] = useMemo(
     () =>
-      events.map((event) => ({
-        id: event.id,
-        name: event.employeeName,
-        message: messageForEvent(event, employees),
-        time: event.timestamp
-          ? formatTimeInZone(event.timestamp.toDate(), TIMEZONE)
-          : '--:--',
-      })),
-    [events, employees],
+      events
+        .filter((event) => !dismissedIds.has(event.id))
+        .map((event) => ({
+          id: event.id,
+          name: event.employeeName,
+          message: messageForEvent(event, employees),
+          time: event.timestamp
+            ? formatTimeInZone(event.timestamp.toDate(), TIMEZONE)
+            : '--:--',
+        })),
+    [events, employees, dismissedIds],
   )
 
-  const unreadCount = unreadIds.size
+  const unreadCount = useMemo(() => {
+    let count = 0
+    for (const id of unreadIds) {
+      if (!dismissedIds.has(id)) count += 1
+    }
+    return count
+  }, [unreadIds, dismissedIds])
 
   function dismissToast(id: string) {
     const timer = toastTimersRef.current.get(id)
@@ -152,6 +163,20 @@ export default function AdminNotifications() {
       toastTimersRef.current.delete(id)
     }
     setToasts((current) => current.filter((item) => item.id !== id))
+  }
+
+  function clearAllNotifications() {
+    for (const timer of toastTimersRef.current.values()) {
+      window.clearTimeout(timer)
+    }
+    toastTimersRef.current.clear()
+    setToasts([])
+    setUnreadIds(new Set())
+    setDismissedIds((current) => {
+      const next = new Set(current)
+      for (const event of events) next.add(event.id)
+      return next
+    })
   }
 
   function openPanel() {
@@ -185,8 +210,16 @@ export default function AdminNotifications() {
 
         {open ? (
           <div className="absolute top-12 right-0 z-40 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-soft)]">
-            <div className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">
-              Recent clocks
+            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <p className="text-sm font-semibold text-ink">Recent clocks</p>
+              <button
+                type="button"
+                className="text-xs font-medium text-ink-muted transition hover:text-ink disabled:opacity-40"
+                disabled={feed.length === 0 && toasts.length === 0}
+                onClick={clearAllNotifications}
+              >
+                Clear
+              </button>
             </div>
             {feed.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-ink-muted">

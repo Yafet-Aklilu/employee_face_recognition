@@ -5,6 +5,7 @@ import SectionHeader from '../../components/ui/SectionHeader'
 import StatusChip from '../../components/ui/StatusChip'
 import {
   addEmployee,
+  deleteEmployee,
   setEmployeeStatus,
   subscribeToEmployees,
   updateEmployee,
@@ -64,6 +65,7 @@ export default function Employees() {
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null)
+  const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null)
   const [control, setControl] = useState<KioskControl>(DEFAULT_KIOSK_CONTROL)
   const [registerBusyId, setRegisterBusyId] = useState<string | null>(null)
   const [dismissBusy, setDismissBusy] = useState(false)
@@ -233,6 +235,27 @@ export default function Employees() {
     }
   }
 
+  async function handleDeleteEmployee(employee: Employee) {
+    const confirmed = window.confirm(
+      `Delete ${employee.name}? This removes their profile, face data, and all attendance records.`,
+    )
+    if (!confirmed) return
+
+    setDeleteBusyId(employee.id)
+    setError(null)
+    try {
+      await deleteEmployee(employee.id)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to delete employee.',
+      )
+    } finally {
+      setDeleteBusyId(null)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -332,6 +355,19 @@ export default function Employees() {
                       onClick={() => handleToggleStatus(employee)}
                     >
                       {employee.status === 'active' ? 'Deactivate' : 'Activate'}
+                    </PillButton>
+                    <PillButton
+                      variant="secondary"
+                      className="min-h-9 px-3 text-xs text-danger"
+                      disabled={
+                        deleteBusyId === employee.id ||
+                        activeRegistrationId === employee.id
+                      }
+                      onClick={() => {
+                        void handleDeleteEmployee(employee)
+                      }}
+                    >
+                      {deleteBusyId === employee.id ? 'Deleting…' : 'Delete'}
                     </PillButton>
                     {activeRegistrationId === employee.id ? (
                       <div className="flex flex-wrap items-center gap-2">

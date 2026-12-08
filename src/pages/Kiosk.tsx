@@ -232,6 +232,11 @@ function KioskContent() {
     setClosingInSeconds(null)
     sessionStartedAtRef.current = performance.now()
     lastFaceSeenAtRef.current = performance.now()
+    // Keep registration held even after Firestore flips back to scan mid-save,
+    // so recognition cannot clock the newly registered face.
+    if (heldRegistration) {
+      registrationLockedRef.current = true
+    }
     setStarted(true)
   }
 

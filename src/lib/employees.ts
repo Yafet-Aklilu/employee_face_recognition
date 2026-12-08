@@ -2,12 +2,18 @@ import {
   Timestamp,
   addDoc,
   collection,
+  deleteDoc,
   doc,
+  getDoc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
+  where,
+  writeBatch,
   type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore'
@@ -19,6 +25,7 @@ import type {
 import { db } from './firebase'
 
 const employeesCollection = collection(db, 'employees')
+const BATCH_LIMIT = 450
 
 function mapEmployee(id: string, data: DocumentData): Employee {
   return {
@@ -89,4 +96,46 @@ export async function setEmployeeStatus(
   status: EmployeeStatus,
 ): Promise<void> {
   await updateDoc(doc(db, 'employees', id), { status })
+}
+
+/** Deletes the employee, face templates, and all attendance events for them. */
+export async function deleteEmployee(id: string): Promise<void> {
+  const attendanceQuery = query(
+    collection(db, 'attendance'),
+    where('employeeId', '==', id),
+  )
+  const attendanceSnap = await getDocs(attendanceQuery)
+  const attendanceRefs = attendanceSnap.docs.map((document) => document.ref)
+
+  for (let i = 0; i < attendanceRefs.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db)
+    for (const ref of attendanceRefs.slice(i, i + BATCH_LIMIT)) {
+      batch.delete(ref)
+    }
+    await batch.commit()
+  }
+
+  const controlRef = doc(db, 'kiosk', 'control')
+  const controlSnap = await getDoc(controlRef)
+  const controlEmployeeId = controlSnap.data()?.employeeId
+
+  await Promise.all([
+    deleteDoc(doc(db, 'faces', id)).catch(() => {
+      // Face doc may not exist yet.
+    }),
+    deleteDoc(doc(db, 'employees', id)),
+    controlEmployeeId === id
+      ? setDoc(
+          controlRef,
+          {
+            mode: 'scan',
+            employeeId: null,
+            employeeName: null,
+            requestedAt: serverTimestamp(),
+            lastResult: null,
+          },
+          { merge: true },
+        )
+      : Promise.resolve(),
+  ])
 }

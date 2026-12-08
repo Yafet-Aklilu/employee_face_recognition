@@ -141,6 +141,8 @@ export default function KioskRegistration({
     setError(null)
     setStep('saving')
     touchActivity()
+    // Lock before Firestore returns to scan mode so kiosk recognition stays off.
+    onSavingComplete?.()
 
     try {
       const result = await withTimeout(
@@ -155,7 +157,6 @@ export default function KioskRegistration({
         }, SUCCESS_MS)
         return
       }
-      onSavingComplete?.()
       setStep('success')
       window.setTimeout(() => {
         onDone()
@@ -340,7 +341,6 @@ export default function KioskRegistration({
         <FaceScanRing
           state="success"
           progress={1}
-          variant="in"
           videoRef={videoRef}
           showVideo
         />
@@ -351,7 +351,9 @@ export default function KioskRegistration({
         >
           Face registered
         </StatusChip>
-        <p className="text-sm text-ink-muted">Returning to kiosk</p>
+        <p className="text-sm text-ink-muted">
+          Registration complete. Not clocked in.
+        </p>
       </div>
     )
   }
@@ -450,7 +452,6 @@ export default function KioskRegistration({
             ? 1
             : poseIndex / POSES.length + (facePresent ? 0.1 : 0)
         }
-        variant="in"
         videoRef={videoRef}
         showVideo
       />
